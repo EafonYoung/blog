@@ -1,0 +1,96 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ==================== 笔记模块 ====================
+
+model Folder {
+  id        String   @id @default(uuid())
+  name      String
+  parentId  String?
+  parent    Folder?  @relation("FolderTree", fields: [parentId], references: [id])
+  children  Folder[] @relation("FolderTree")
+  notes     Note[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("folders")
+}
+
+model Note {
+  id        String    @id @default(uuid())
+  title     String
+  content   String    @default("") @db.Text
+  folderId  String?
+  folder    Folder?   @relation(fields: [folderId], references: [id])
+  tags      NoteTag[]
+  images    Image[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@index([folderId])
+  @@index([deletedAt])
+  @@map("notes")
+}
+
+model Tag {
+  id    String    @id @default(uuid())
+  name  String    @unique
+  notes NoteTag[]
+
+  @@map("tags")
+}
+
+model NoteTag {
+  noteId String
+  tagId  String
+  note   Note   @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  tag    Tag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([noteId, tagId])
+  @@map("note_tags")
+}
+
+model Image {
+  id        String   @id @default(uuid())
+  noteId    String
+  note      Note     @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  filename  String
+  path      String
+  createdAt DateTime @default(now())
+
+  @@index([noteId])
+  @@map("images")
+}
+
+// ==================== 书签模块 ====================
+
+model BookmarkCategory {
+  id        String     @id @default(uuid())
+  name      String
+  order     Int        @default(0)
+  bookmarks Bookmark[]
+  createdAt DateTime   @default(now())
+
+  @@map("bookmark_categories")
+}
+
+model Bookmark {
+  id         String            @id @default(uuid())
+  name       String
+  url        String
+  categoryId String?
+  category   BookmarkCategory? @relation(fields: [categoryId], references: [id])
+  icon       String?
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+
+  @@index([categoryId])
+  @@map("bookmarks")
+}

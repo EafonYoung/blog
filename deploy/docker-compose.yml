@@ -1,0 +1,79 @@
+# ============================================
+# 个人开发者网站 - Docker Compose 部署配置
+# ============================================
+# 使用前请先复制 .env.example 为 .env 并填写配置
+# 启动命令：docker compose up -d
+# 首次启动前需先运行 certbot 初始化证书（见 README）
+
+services:
+  # ---- PostgreSQL 数据库 ----
+  postgres:
+    image: postgres:16-alpine
+    container_name: blog-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-blog}
+      POSTGRES_USER: ${POSTGRES_USER:-blog}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - /data/project/blog/postgres:/var/lib/postgresql/data
+    networks:
+      - blog-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-blog} -d ${POSTGRES_DB:-blog}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ---- Next.js 应用 ----
+  app:
+    build:
+      context: ../
+      dockerfile: deploy/Dockerfile
+    container_name: blog-app
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-blog}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-blog}
+      NEXT_PUBLIC_SITE_URL: ${SITE_URL}
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - /data/project/blog/uploads:/app/uploads
+    networks:
+      - blog-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # ---- Nginx 反向代理 ----
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: blog-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/templates:ro
+      - /data/project/blog/certbot/conf:/etc/letsencrypt:ro
+      - /data/project/blog/certbot/www:/var/www/certbot:ro
+    networks:
+      - blog-network
+    depends_on:
+      - app
+
+  # ---- Certbot 自动证书管理 ----
+  certbot:
+    image: certbot/certbot:latest
+    container_name: blog-certbot
+    volumes:
+      - /data/project/blog/certbot/conf:/etc/letsencrypt
+      - /data/project/blog/certbot/www:/var/www/certbot
+    entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot renew; sleep 12h & wait $${!}; done;'"
+
+networks:
+  blog-network:
+    driver: bridge

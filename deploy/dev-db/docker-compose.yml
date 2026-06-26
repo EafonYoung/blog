@@ -1,0 +1,25 @@
+# ============================================
+# 开发环境 PostgreSQL - Docker Compose 配置
+# ============================================
+# 使用前：cp .env.example .env 并填写密码
+# 启动：docker compose up -d
+# 停止：docker compose down
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: dev-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-blog}
+      POSTGRES_USER: ${POSTGRES_USER:-blog}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "0.0.0.0:5432:5432"
+    volumes:
+      - /data/project/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-blog} -d ${POSTGRES_DB:-blog}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
