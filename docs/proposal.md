@@ -2,7 +2,7 @@
 
 ## 1. 项目概述
 
-一个面向个人使用的开发者工具网站，主要提供三大功能：**技术笔记管理**、**开发效率小工具**、**常用网站收录**。网站仅个人使用，无需用户注册/登录系统。
+一个面向个人使用的开发者工具网站，主要提供三大功能：**技术笔记管理**（含 AI 智能格式化）、**开发效率小工具**、**常用网站收录**。网站仅个人使用，无需用户注册/登录系统。
 
 ---
 
@@ -83,7 +83,53 @@ Image {
 
 ---
 
-### 3.2 开发效率小工具
+### 3.2 AI 智能格式化
+
+笔记编辑器内置 AI 格式化功能，用户可将格式杂乱的文本自动整理为结构清晰的 Markdown 文档。大模型由用户自行接入，支持国内主流 LLM 提供商。
+
+#### 3.2.1 核心功能
+
+- **格式化范围**：支持选中文本局部格式化，也支持一键格式化整篇笔记
+- **预览确认**：格式化结果以双栏预览（左侧原文 / 右侧结果）方式呈现，用户确认后再替换
+- **提供商切换**：通过设置页配置，支持多个国内主流 LLM 提供商
+
+#### 3.2.2 支持的模型提供商
+
+所有提供商均使用 OpenAI 兼容 API 格式（`/v1/chat/completions`），无需适配层。
+
+| 提供商       | Base URL                                              | 默认模型          |
+| ------------ | ----------------------------------------------------- | ----------------- |
+| DeepSeek     | `https://api.deepseek.com/v1`                         | `deepseek-chat`   |
+| 通义千问     | `https://dashscope.aliyuncs.com/compatible-mode/v1`   | `qwen-plus`       |
+| Kimi         | `https://api.moonshot.cn/v1`                          | `moonshot-v1-8k`  |
+| 豆包         | `https://ark.cn-beijing.volces.com/api/v3`            | `doubao-pro-32k`  |
+| MiniMax      | `https://api.minimax.chat/v1`                         | `abab6.5s-chat`   |
+| GLM (智谱)   | `https://open.bigmodel.cn/api/paas/v4`                | `glm-4-flash`     |
+
+#### 3.2.3 接入配置
+
+- 配置入口：侧边栏底部「设置」页面
+- 配置存储：数据库单行记录（切换提供商时重新填写）
+- 配置字段：提供商、API Key（加密存储）、Base URL、模型名称
+- 连通性测试：保存后可点击「测试连通性」验证 API 是否可用
+- API Key 安全：前端展示脱敏（仅显示前 4 位 + ****），API 调用在服务端完成
+
+#### 3.2.4 数据模型（AI 配置）
+
+```
+AiSetting {
+  id: Int (固定为 1，单行配置)
+  provider: String (提供商标识: deepseek / qwen / kimi / doubao / minimax / glm)
+  apiKey: String
+  baseUrl: String
+  model: String
+  updatedAt: DateTime
+}
+```
+
+---
+
+### 3.3 开发效率小工具
 
 所有工具均为纯前端实现，无需后端参与。
 
@@ -108,9 +154,9 @@ Image {
 
 ---
 
-### 3.3 常用网站收录（书签管理）
+### 3.4 常用网站收录（书签管理）
 
-#### 3.3.1 核心功能
+#### 3.4.1 核心功能
 
 - **快速新建**：点击「+ 新建」按钮 → 输入网址 + 名称 → 保存
 - **分类管理**：书签可放入自定义分类中（如「开发」「设计」「学习」等）
@@ -118,7 +164,7 @@ Image {
 - **自动 favicon**：通过 Google Favicon API 自动抓取并显示目标网站图标
 - **编辑/删除**：支持修改书签信息和删除书签
 
-#### 3.3.2 数据模型（书签）
+#### 3.4.2 数据模型（书签）
 
 ```
 BookmarkCategory {
@@ -152,6 +198,7 @@ Bookmark {
 /tools/url           → URL 编码/解码工具
 /tools/hash          → 哈希 & Base64 工具
 /bookmarks           → 书签管理页
+/settings            → 设置页（AI 配置管理）
 ```
 
 ---
@@ -176,6 +223,7 @@ Bookmark {
 | 书签 favicon       | 自动抓取（通过 Google Favicon API 或类似服务）                 |
 | 笔记导出           | 支持导出为 Markdown (.md) 和 PDF (.pdf) 文件                   |
 | 首页布局           | 综合仪表盘：展示最近更新的笔记、工具快捷入口、常用书签         |
+| AI 智能格式化   | 支持国内 6 大 LLM（DeepSeek/千问/Kimi/豆包/MiniMax/GLM），通过设置页自行接入，配置存数据库 |
 
 ---
 

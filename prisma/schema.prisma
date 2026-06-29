@@ -94,3 +94,16 @@ model Bookmark {
   @@index([categoryId])
   @@map("bookmarks")
 }
+
+// ==================== AI 配置 ====================
+
+model AiSetting {
+  id        Int      @id @default(1)
+  provider  String
+  apiKey    String
+  baseUrl   String
+  model     String
+  updatedAt DateTime @updatedAt
+
+  @@map("ai_settings")
+}

@@ -14,6 +14,7 @@ import {
   FileText,
   Wrench,
   Bookmark,
+  Settings,
 } from "lucide-react";
 
 const navItems = [
@@ -45,7 +46,24 @@ export function AppSidebar() {
             collapsed ? "justify-center w-full" : "px-1"
           )}
         >
-          <Wrench className="h-5 w-5 shrink-0" />
+          <div className="relative w-[52px] h-[52px] shrink-0">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/logo-light.png?v=2"
+              alt="DevHub"
+              width={52}
+              height={52}
+              className="absolute inset-0 rounded opacity-100 dark:opacity-0 transition-opacity duration-300"
+            />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/logo.png?v=2"
+              alt="DevHub"
+              width={52}
+              height={52}
+              className="absolute inset-0 rounded opacity-0 dark:opacity-100 transition-opacity duration-300"
+            />
+          </div>
           <span
             className={cn(
               "whitespace-nowrap transition-all duration-300",
@@ -60,7 +78,7 @@ export function AppSidebar() {
       </div>
 
       {/* Navigation */}
-      <nav className="flex flex-col gap-1 p-2 pt-3">
+      <nav className="flex flex-col gap-1 p-2 pt-3 flex-1">
         {navItems.map((item) => {
           const isActive =
             item.href === "/"
@@ -107,6 +125,50 @@ export function AppSidebar() {
 
           return linkContent;
         })}
+
+        {/* Separator + Settings */}
+        <div className="mt-auto">
+          <div className={cn("my-2 border-t border-sidebar-border", collapsed && "mx-2")} />
+          {(() => {
+            const isActive = pathname.startsWith("/settings");
+            const Icon = Settings;
+            const linkContent = (
+              <Link
+                href="/settings"
+                className={cn(
+                  "flex items-center rounded-lg py-2.5 text-sm font-medium transition-all duration-200",
+                  collapsed ? "justify-center px-0" : "gap-3 px-3",
+                  isActive
+                    ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                    : "text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
+                )}
+              >
+                <Icon className="h-[18px] w-[18px] shrink-0" />
+                <span
+                  className={cn(
+                    "whitespace-nowrap transition-all duration-300",
+                    collapsed
+                      ? "opacity-0 w-0 overflow-hidden"
+                      : "opacity-100 w-auto"
+                  )}
+                >
+                  设置
+                </span>
+              </Link>
+            );
+            if (collapsed) {
+              return (
+                <Tooltip>
+                  <TooltipTrigger render={linkContent} />
+                  <TooltipContent side="right" sideOffset={8}>
+                    设置
+                  </TooltipContent>
+                </Tooltip>
+              );
+            }
+            return linkContent;
+          })()}
+        </div>
       </nav>
     </aside>
   );

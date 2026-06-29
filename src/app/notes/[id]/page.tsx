@@ -20,6 +20,9 @@ import {
   Trash2Icon,
   SaveIcon,
   FileDownIcon,
+  SparklesIcon,
+  Loader2Icon,
+  Undo2Icon,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -27,6 +30,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { toast } from "sonner";
 
 // 动态导入 Markdown 编辑器（仅在客户端渲染）
 const MDEditor = dynamic(() => import("@uiw/react-md-editor").then((mod) => mod.default), {
@@ -80,6 +84,10 @@ export default function NoteEditorPage() {
   const autoSaveTimer = useRef<NodeJS.Timeout | null>(null);
   const contentRef = useRef(content);
   const titleRef = useRef(title);
+
+  // AI 格式化状态
+  const [aiFormatting, setAiFormatting] = useState(false);
+  const [aiUndoContent, setAiUndoContent] = useState<string | null>(null);
 
   // 加载笔记
   const fetchNote = useCallback(async () => {
@@ -178,6 +186,52 @@ export default function NoteEditorPage() {
     window.open(`/api/notes/${noteId}/export?format=${format}`, "_blank");
   };
 
+  // AI 格式化
+  const handleAiFormat = async () => {
+    // 获取编辑器中选中的文本
+    const textarea = document.querySelector(".w-md-editor-text-input") as HTMLTextAreaElement | null;
+    const selectedText = textarea
+      ? textarea.value.substring(textarea.selectionStart, textarea.selectionEnd)
+      : "";
+
+    const targetContent = selectedText || content;
+    if (!targetContent.trim()) {
+      toast.error("没有可格式化的内容");
+      return;
+    }
+
+    setAiFormatting(true);
+    try {
+      const res = await fetch("/api/ai/format", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content: targetContent }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || "AI 格式化失败");
+        return;
+      }
+      // 保存原文用于撤销，然后直接替换
+      setAiUndoContent(content);
+      setContent((prev) => prev.replace(targetContent, data.result));
+      toast.success("AI 格式化完成，不满意可点击撤销");
+    } catch {
+      toast.error("AI 格式化失败，请检查网络");
+    } finally {
+      setAiFormatting(false);
+    }
+  };
+
+  // 撤销 AI 格式化
+  const handleAiUndo = () => {
+    if (aiUndoContent !== null) {
+      setContent(aiUndoContent);
+      setAiUndoContent(null);
+      toast.success("已撤销");
+    }
+  };
+
   // 图片上传处理
   const handleImageUpload = async (file: File): Promise<string | null> => {
     const formData = new FormData();
@@ -229,7 +283,11 @@ export default function NoteEditorPage() {
           onValueChange={(val) => setFolderId(val === "none" ? null : val)}
         >
           <SelectTrigger className="w-32 h-8 text-xs">
-            <SelectValue placeholder="选择文件夹" />
+            <SelectValue>
+              {folderId
+                ? folders.find((f) => f.id === folderId)?.name || "选择文件夹"
+                : "无文件夹"}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="none">无文件夹</SelectItem>
@@ -255,6 +313,35 @@ export default function NoteEditorPage() {
             })}`
           ) : null}
         </span>
+
+        {/* AI 格式化 */}
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-8 w-8"
+          onClick={handleAiFormat}
+          disabled={aiFormatting}
+          title="AI 智能格式化"
+        >
+          {aiFormatting ? (
+            <Loader2Icon className="h-4 w-4 animate-spin" />
+          ) : (
+            <SparklesIcon className="h-4 w-4" />
+          )}
+        </Button>
+
+        {/* 撤销 AI 格式化 */}
+        {aiUndoContent !== null && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8"
+            onClick={handleAiUndo}
+            title="撤销 AI 格式化"
+          >
+            <Undo2Icon className="h-4 w-4" />
+          </Button>
+        )}
 
         {/* 导出菜单 */}
         <DropdownMenu>
@@ -289,7 +376,16 @@ export default function NoteEditorPage() {
       </div>
 
       {/* 编辑器主体 */}
-      <div className="flex-1 overflow-hidden" data-color-mode="auto">
+      <div className="flex-1 overflow-hidden relative" data-color-mode="auto">
+        {/* AI 格式化 loading 遮罩 */}
+        {aiFormatting && (
+          <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/60 backdrop-blur-sm">
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Loader2Icon className="h-5 w-5 animate-spin" />
+              AI 格式化中...
+            </div>
+          </div>
+        )}
         <MDEditor
           value={content}
           onChange={(val) => setContent(val || "")}
