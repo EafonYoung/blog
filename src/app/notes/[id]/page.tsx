@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter, useParams } from "next/navigation";
 import dynamic from "next/dynamic";
+import { useTheme } from "next-themes";
 import { TagSelector } from "@/components/notes/tag-selector";
 import { ConfirmDialog } from "@/components/notes/dialogs";
 import { Button } from "@/components/ui/button";
@@ -68,6 +69,7 @@ export default function NoteEditorPage() {
   const router = useRouter();
   const params = useParams();
   const noteId = params.id as string;
+  const { resolvedTheme } = useTheme();
 
   const [note, setNote] = useState<Note | null>(null);
   const [title, setTitle] = useState("");
@@ -376,7 +378,7 @@ export default function NoteEditorPage() {
       </div>
 
       {/* 编辑器主体 */}
-      <div className="flex-1 overflow-hidden relative" data-color-mode="auto">
+      <div className="flex-1 overflow-hidden relative" data-color-mode={resolvedTheme ?? "dark"}>
         {/* AI 格式化 loading 遮罩 */}
         {aiFormatting && (
           <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/60 backdrop-blur-sm">

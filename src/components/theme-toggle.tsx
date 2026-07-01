@@ -1,38 +1,49 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import { useTheme } from "next-themes";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Sun, Moon, Monitor } from "lucide-react";
+import { Sun, Moon } from "lucide-react";
 
 export function ThemeToggle() {
-  const { setTheme } = useTheme();
+  const { resolvedTheme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const isDark = resolvedTheme === "dark";
+  const toggle = () => setTheme(isDark ? "light" : "dark");
+
+  if (!mounted) {
+    return (
+      <div className="relative h-7 w-[52px] shrink-0 rounded-full border border-border bg-muted">
+        <span className="absolute left-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-background shadow-sm">
+          <span className="h-3.5 w-3.5" />
+        </span>
+      </div>
+    );
+  }
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger className="inline-flex h-9 w-9 items-center justify-center rounded-md hover:bg-accent hover:text-accent-foreground transition-colors focus-visible:outline-none">
-        <Sun className="h-4 w-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
-        <Moon className="absolute h-4 w-4 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
-        <span className="sr-only">切换主题</span>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem onClick={() => setTheme("light")}>
-          <Sun className="mr-2 h-4 w-4" />
-          亮色
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setTheme("dark")}>
-          <Moon className="mr-2 h-4 w-4" />
-          暗色
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setTheme("system")}>
-          <Monitor className="mr-2 h-4 w-4" />
-          跟随系统
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <button
+      onClick={toggle}
+      className="relative inline-flex h-7 w-[52px] shrink-0 cursor-pointer items-center rounded-full border border-border bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+      role="switch"
+      aria-checked={isDark}
+      aria-label="切换主题"
+    >
+      <span
+        className={`absolute left-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-background shadow-sm transition-transform duration-300 ${
+          isDark ? "translate-x-[24px]" : "translate-x-0"
+        }`}
+      >
+        {isDark ? (
+          <Moon className="h-3.5 w-3.5 text-primary" />
+        ) : (
+          <Sun className="h-3.5 w-3.5 text-primary" />
+        )}
+      </span>
+    </button>
   );
 }
