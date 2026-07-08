@@ -40,8 +40,17 @@
 - 删除笔记（软删除，可回收）
 - 移动笔记（更改所属文件夹）
 - 添加/移除标签
+- **发布到门户**：笔记编辑器工具栏提供「发布」开关，控制是否在 www.eafon.net 公开展示
 
-#### 3.1.3 数据模型（笔记）
+#### 3.1.4 门户发布规则
+
+- 默认 `published = false`，笔记仅存在于 DevHub 后台
+- 开启发布后，`published = true`；首次发布时写入 `publishedAt`
+- 撤回发布时 `published = false`，`publishedAt` 保留记录
+- 笔记列表对已发布笔记显示「已发布」标识
+- www 门户仅读取 `published = true` 且未软删除的笔记
+
+#### 3.1.5 数据模型（笔记）
 
 ```
 Folder {
@@ -57,6 +66,8 @@ Note {
   title: String
   content: Text (Markdown 原文)
   folderId: UUID -> Folder
+  published: Boolean (是否发布到 www.eafon.net，默认 false)
+  publishedAt: DateTime? (首次发布时间，撤回后保留)
   createdAt: DateTime
   updatedAt: DateTime
   deletedAt: DateTime? (软删除)
@@ -198,7 +209,7 @@ Bookmark {
 /tools/url           → URL 编码/解码工具
 /tools/hash          → 哈希 & Base64 工具
 /bookmarks           → 书签管理页
-/settings            → 设置页（AI 配置管理）
+/settings            → 设置页（门户配置 + AI 配置管理）
 ```
 
 ---
@@ -224,6 +235,46 @@ Bookmark {
 | 笔记导出           | 支持导出为 Markdown (.md) 和 PDF (.pdf) 文件                   |
 | 首页布局           | 综合仪表盘：展示最近更新的笔记、工具快捷入口、常用书签         |
 | AI 智能格式化   | 支持国内 6 大 LLM（DeepSeek/千问/Kimi/豆包/MiniMax/GLM），通过设置页自行接入，配置存数据库 |
+| 门户联动           | 配套 www.eafon.net 个人门户，笔记可发布到门户公开展示                         |
+| 门户首页文案       | 设置页可编辑 `hero.title` / `hero.subtitle`，存 `SiteConfig` 表，www 只读展示 |
+
+---
+
+## 9. 门户联动（www.eafon.net）
+
+blog（DevHub）作为内容管理后台，www 作为面向公众的只读展示站点。两者共用 PostgreSQL 数据库。
+
+### 9.1 笔记发布到门户
+
+| 项 | 说明 |
+| --- | --- |
+| 入口 | 笔记编辑页工具栏「发布」按钮（地球图标） |
+| API | `PUT /api/notes/[id]`，body 含 `{ published: boolean }` |
+| 列表标识 | 笔记列表标题旁显示「已发布」徽章 |
+| 门户过滤 | www 仅查询 `published = true AND deletedAt IS NULL` |
+
+### 9.2 门户首页文案（SiteConfig）
+
+| 配置键 | 说明 | 默认值 |
+| --- | --- | --- |
+| `hero.title` | www 首页大标题 | `Eafon` |
+| `hero.subtitle` | www 首页副标题 | `技术笔记与开发实践` |
+
+- **配置入口**：设置页 →「门户站点（www.eafon.net）」卡片
+- **API**：`GET /api/site-config`、`PUT /api/site-config`
+- **存储**：`site_config` 表（key-value）
+- **消费方**：www 项目只读查询，ISR 缓存刷新
+
+### 9.3 数据模型（SiteConfig）
+
+```
+SiteConfig {
+  id: Int (自增)
+  key: String (唯一，如 hero.title)
+  value: Text
+  updatedAt: DateTime
+}
+```
 
 ---
 

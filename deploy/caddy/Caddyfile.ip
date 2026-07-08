@@ -1,0 +1,17 @@
+# 临时 IP 访问：仅 HTTP，Let's Encrypt 不支持为纯 IP 签发证书
+:80 {
+	encode gzip
+
+	request_body {
+		max_size 20MB
+	}
+
+	header {
+		X-Frame-Options "SAMEORIGIN"
+		X-Content-Type-Options "nosniff"
+		X-XSS-Protection "1; mode=block"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+
+	reverse_proxy 127.0.0.1:3000
+}

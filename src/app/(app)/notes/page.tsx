@@ -24,6 +24,7 @@ interface Note {
   folderId: string | null;
   folder: { id: string; name: string } | null;
   tags: { tag: { id: string; name: string } }[];
+  published: boolean;
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;

@@ -29,6 +29,7 @@ interface NoteItem {
   folderId: string | null;
   folder: { id: string; name: string } | null;
   tags: { tag: { id: string; name: string } }[];
+  published: boolean;
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
@@ -207,6 +208,11 @@ function NoteCard({ note, onClick, onDelete, onRestore }: NoteCardProps) {
           <h3 className={cn("text-sm font-medium truncate", isDeleted && "line-through text-muted-foreground")}>
             {note.title}
           </h3>
+          {!isDeleted && note.published && (
+            <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 shrink-0 text-primary border-primary/30">
+              已发布
+            </Badge>
+          )}
           {!isDeleted && note.folder && (
             <span className="text-xs text-muted-foreground shrink-0">
               {note.folder.name}

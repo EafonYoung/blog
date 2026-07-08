@@ -65,7 +65,7 @@ export default function JsonFormatterPage() {
       <div className="flex flex-wrap items-end gap-3 mb-4">
         <div>
           <Label className="text-xs text-muted-foreground mb-1 block">缩进</Label>
-          <Select value={indent} onValueChange={setIndent}>
+          <Select value={indent} onValueChange={(value) => value && setIndent(value)}>
             <SelectTrigger className="w-32">
               <SelectValue />
             </SelectTrigger>

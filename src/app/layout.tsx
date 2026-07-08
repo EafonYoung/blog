@@ -2,8 +2,6 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { AppSidebar } from "@/components/app-sidebar";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { Toaster } from "@/components/toaster";
 import "./globals.css";
 
@@ -39,15 +37,7 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <TooltipProvider>
-            <div className="flex h-screen overflow-hidden">
-              <AppSidebar />
-              <div className="flex flex-1 flex-col overflow-hidden">
-                <header className="flex h-14 items-center justify-end border-b border-border px-6">
-                  <ThemeToggle />
-                </header>
-                <main className="flex-1 overflow-auto p-6">{children}</main>
-              </div>
-            </div>
+            {children}
           </TooltipProvider>
           <Toaster />
         </ThemeProvider>

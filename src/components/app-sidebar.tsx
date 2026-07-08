@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import {
   Tooltip,
@@ -15,6 +15,7 @@ import {
   Wrench,
   Bookmark,
   Settings,
+  LogOut,
 } from "lucide-react";
 
 const navItems = [
@@ -26,7 +27,20 @@ const navItems = [
 
 export function AppSidebar() {
   const pathname = usePathname();
+  const router = useRouter();
   const [collapsed, setCollapsed] = useState(true);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  async function handleLogout() {
+    setLoggingOut(true);
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+      router.replace("/login");
+      router.refresh();
+    } finally {
+      setLoggingOut(false);
+    }
+  }
 
   return (
     <aside
@@ -167,6 +181,45 @@ export function AppSidebar() {
               );
             }
             return linkContent;
+          })()}
+
+          {(() => {
+            const buttonContent = (
+              <button
+                type="button"
+                onClick={handleLogout}
+                disabled={loggingOut}
+                className={cn(
+                  "flex w-full items-center rounded-lg py-2.5 text-sm font-medium transition-all duration-200 text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground disabled:opacity-50",
+                  collapsed ? "justify-center px-0" : "gap-3 px-3"
+                )}
+              >
+                <LogOut className="h-[18px] w-[18px] shrink-0" />
+                <span
+                  className={cn(
+                    "whitespace-nowrap transition-all duration-300",
+                    collapsed
+                      ? "opacity-0 w-0 overflow-hidden"
+                      : "opacity-100 w-auto"
+                  )}
+                >
+                  {loggingOut ? "退出中..." : "退出登录"}
+                </span>
+              </button>
+            );
+
+            if (collapsed) {
+              return (
+                <Tooltip>
+                  <TooltipTrigger render={buttonContent} />
+                  <TooltipContent side="right" sideOffset={8}>
+                    退出登录
+                  </TooltipContent>
+                </Tooltip>
+              );
+            }
+
+            return buttonContent;
           })()}
         </div>
       </nav>

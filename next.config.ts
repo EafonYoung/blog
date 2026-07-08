@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ["puppeteer", "@prisma/adapter-pg", "pg"],
+  output: "standalone",
+  serverExternalPackages: ["puppeteer", "@prisma/adapter-pg", "pg", "bcryptjs"],
 };
 
 export default nextConfig;

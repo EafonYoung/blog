@@ -5,9 +5,8 @@
 # 功能：
 # 1. 检查 .env 文件
 # 2. 创建必要的数据目录
-# 3. 先启动 Nginx（仅 HTTP）用于 Certbot 验证
-# 4. 申请 Let's Encrypt 证书
-# 5. 启动完整服务
+# 3. 启动所有服务
+# 4. 运行数据库迁移
 
 set -e
 
@@ -30,43 +29,61 @@ if [ ! -f .env ]; then
 fi
 source .env
 
-[ -z "$DOMAIN" ] && error "DOMAIN 未配置"
-[ -z "$CERTBOT_EMAIL" ] && error "CERTBOT_EMAIL 未配置"
-[ -z "$POSTGRES_PASSWORD" ] || [ "$POSTGRES_PASSWORD" = "your_strong_password_here" ] && error "请设置有效的 POSTGRES_PASSWORD"
+CADDY_MODE="${CADDY_MODE:-domain}"
+[ -z "$SITE_URL" ] && error "SITE_URL 未配置"
+[ -z "$DATABASE_URL" ] && error "DATABASE_URL 未配置"
+[ -z "$SESSION_SECRET" ] || [ "${#SESSION_SECRET}" -lt 32 ] && error "SESSION_SECRET 未配置或长度不足 32 字符"
+if [ -z "$POSTGRES_DOCKER_NETWORK" ] || [ "$POSTGRES_DOCKER_NETWORK" = "your_postgres_network" ]; then
+    error "POSTGRES_DOCKER_NETWORK 未配置。在服务器上执行以下命令查找 Postgres 容器网络名：
+  docker ps --format '{{.Names}}' | grep -i postgres
+  docker inspect <postgres容器名> --format '{{range \$k,\$v := .NetworkSettings.Networks}}{{\$k}} {{end}}'
+然后编辑 deploy/.env，例如：POSTGRES_DOCKER_NETWORK=bridge"
+fi
+if [[ "$DATABASE_URL" == *"your-postgres-container"* ]] || [[ "$DATABASE_URL" == *"your_password"* ]] || [[ "$DATABASE_URL" == *"你的密码"* ]]; then
+    error "DATABASE_URL 仍为模板值，请填写真实的 Postgres 连接串"
+fi
 
-info "域名: $DOMAIN"
-info "邮箱: $CERTBOT_EMAIL"
+case "$CADDY_MODE" in
+    ip)
+        info "访问模式: IP（HTTP）"
+        info "访问地址: $SITE_URL"
+        ;;
+    domain)
+        [ -z "$DOMAIN" ] && error "DOMAIN 未配置（domain 模式必填）"
+        [ -z "$ACME_EMAIL" ] && error "ACME_EMAIL 未配置（domain 模式必填）"
+        info "访问模式: 域名（自动 HTTPS）"
+        info "域名: $DOMAIN"
+        info "邮箱: $ACME_EMAIL"
+        ;;
+    *)
+        error "CADDY_MODE 无效，请设为 ip 或 domain"
+        ;;
+esac
 
 # ---- 2. 创建数据目录 ----
 info "创建数据目录..."
-sudo mkdir -p /data/project/blog/{postgres,uploads,certbot/conf,certbot/www}
+sudo mkdir -p /data/project/blog/{uploads,caddy/data,caddy/config}
 
-# ---- 3. 临时启动 Nginx（仅 HTTP，用于证书验证）----
-info "启动临时 Nginx 用于证书验证..."
-docker compose up -d nginx
-
-# 等待 Nginx 就绪
-sleep 3
-
-# ---- 4. 申请证书 ----
-info "申请 Let's Encrypt 证书..."
-docker compose run --rm certbot certonly \
-    --webroot \
-    --webroot-path=/var/www/certbot \
-    --email "$CERTBOT_EMAIL" \
-    --agree-tos \
-    --no-eff-email \
-    -d "$DOMAIN"
-
-# ---- 5. 重启所有服务 ----
-info "证书申请完成，启动完整服务..."
+# ---- 3. 启动所有服务 ----
+if [ "$CADDY_MODE" = "domain" ]; then
+    info "启动服务（Caddy 将自动通过 HTTP-01 申请证书）..."
+else
+    warn "当前为 IP 模式，仅开放 HTTP :80，443 端口暂无证书"
+    info "启动服务..."
+fi
 docker compose up -d
 
-# ---- 6. 运行数据库迁移 ----
+# ---- 4. 运行数据库迁移 ----
 info "执行数据库迁移..."
-docker compose exec app npx prisma migrate deploy
+docker compose --profile tools run --rm migrate
 
 info "============================================"
 info "部署完成！"
-info "访问地址: https://$DOMAIN"
+info "访问地址: $SITE_URL"
+if [ "$CADDY_MODE" = "domain" ]; then
+    info "证书由 Caddy 自动签发与续签，无需额外操作"
+else
+    info "域名就绪后：改 CADDY_MODE=domain，填写 DOMAIN / ACME_EMAIL，"
+    info "更新 SITE_URL 为 https://你的域名，然后 docker compose up -d"
+fi
 info "============================================"

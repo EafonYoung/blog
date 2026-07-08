@@ -1,0 +1,39 @@
+# 域名访问：HTTP-01 自动签发与续签 Let's Encrypt 证书
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	encode gzip
+
+	request_body {
+		max_size 20MB
+	}
+
+	header {
+		X-Frame-Options "SAMEORIGIN"
+		X-Content-Type-Options "nosniff"
+		X-XSS-Protection "1; mode=block"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+
+	reverse_proxy 127.0.0.1:3000
+}
+
+{$WWW_DOMAIN} {
+	encode gzip
+
+	header {
+		X-Frame-Options "SAMEORIGIN"
+		X-Content-Type-Options "nosniff"
+		X-XSS-Protection "1; mode=block"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+
+	reverse_proxy 127.0.0.1:3001
+}
+
+# 根域名 → 统一跳转到 www（需为 eafon.net 单独签发证书）
+{$APEX_DOMAIN} {
+	redir https://{$WWW_DOMAIN}{uri} permanent
+}

@@ -3,28 +3,13 @@
 # ============================================
 # 使用前请先复制 .env.example 为 .env 并填写配置
 # 启动命令：docker compose up -d
-# 首次启动前需先运行 certbot 初始化证书（见 README）
+# 首次部署可运行 ./init.sh 完成初始化
+#
+# compose 项目名固定为 blog，避免与 /data/project/www/deploy 冲突
+
+name: blog
 
 services:
-  # ---- PostgreSQL 数据库 ----
-  postgres:
-    image: postgres:16-alpine
-    container_name: blog-postgres
-    restart: unless-stopped
-    environment:
-      POSTGRES_DB: ${POSTGRES_DB:-blog}
-      POSTGRES_USER: ${POSTGRES_USER:-blog}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-    volumes:
-      - /data/project/blog/postgres:/var/lib/postgresql/data
-    networks:
-      - blog-network
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-blog} -d ${POSTGRES_DB:-blog}"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
   # ---- Next.js 应用 ----
   app:
     build:
@@ -34,46 +19,81 @@ services:
     restart: unless-stopped
     environment:
       NODE_ENV: production
-      DATABASE_URL: postgresql://${POSTGRES_USER:-blog}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-blog}
+      DATABASE_URL: ${DATABASE_URL}
+      SESSION_SECRET: ${SESSION_SECRET}
       NEXT_PUBLIC_SITE_URL: ${SITE_URL}
       UPLOAD_DIR: /app/uploads
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:3000:3000"
     volumes:
       - /data/project/blog/uploads:/app/uploads
     networks:
-      - blog-network
-    depends_on:
-      postgres:
-        condition: service_healthy
+      - postgres
 
-  # ---- Nginx 反向代理 ----
-  nginx:
-    image: nginx:1.27-alpine
-    container_name: blog-nginx
+  # ---- Caddy 反向代理 ----
+  # CADDY_MODE=ip     → 临时 HTTP（域名未就绪）
+  # CADDY_MODE=domain → HTTP-01 自动签发与续签证书
+  # Caddy 使用 host 网络直接监听 80/443，避免云主机上 Docker 端口转发的 empty reply 问题
+  caddy:
+    image: uhub.service.ucloud.cn/mysql-images/caddy:2-alpine
+    container_name: blog-caddy
     restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
+    network_mode: host
     environment:
-      DOMAIN: ${DOMAIN}
+      DOMAIN: ${DOMAIN:-}
+      WWW_DOMAIN: ${WWW_DOMAIN:-}
+      APEX_DOMAIN: ${APEX_DOMAIN:-}
+      ACME_EMAIL: ${ACME_EMAIL:-}
     volumes:
-      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./nginx/conf.d:/etc/nginx/templates:ro
-      - /data/project/blog/certbot/conf:/etc/letsencrypt:ro
-      - /data/project/blog/certbot/www:/var/www/certbot:ro
-    networks:
-      - blog-network
+      - ./caddy/Caddyfile.${CADDY_MODE:-domain}:/etc/caddy/Caddyfile:ro
+      - /data/project/blog/caddy/data:/data
+      - /data/project/blog/caddy/config:/config
     depends_on:
       - app
 
-  # ---- Certbot 自动证书管理 ----
-  certbot:
-    image: certbot/certbot:latest
-    container_name: blog-certbot
+  # 一次性数据库迁移（不随 docker compose up 自动启动）
+  migrate:
+    build:
+      context: ../
+      dockerfile: deploy/Dockerfile
+      target: builder
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
-      - /data/project/blog/certbot/conf:/etc/letsencrypt
-      - /data/project/blog/certbot/www:/var/www/certbot
-    entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot renew; sleep 12h & wait $${!}; done;'"
+      # 使用服务器上 rsync 同步的最新迁移，避免镜像内 prisma 过期
+      - ../prisma:/app/prisma:ro
+      - ../scripts:/app/scripts:ro
+    networks:
+      - postgres
+    profiles:
+      - tools
+    entrypoint: ["npx", "prisma", "migrate", "deploy"]
+
+  # 创建管理员账号：docker compose --profile tools run --rm create-admin admin 你的密码
+  create-admin:
+    build:
+      context: ../
+      dockerfile: deploy/Dockerfile
+      target: builder
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ../prisma:/app/prisma:ro
+      - ../scripts:/app/scripts:ro
+    networks:
+      - postgres
+    profiles:
+      - tools
+    entrypoint: ["npx", "tsx", "scripts/create-admin.ts"]
 
 networks:
-  blog-network:
-    driver: bridge
+  # 外部 PostgreSQL 容器所在网络（在 .env 中配置 POSTGRES_DOCKER_NETWORK）
+  postgres:
+    external: true
+    name: ${POSTGRES_DOCKER_NETWORK}

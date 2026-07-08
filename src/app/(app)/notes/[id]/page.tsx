@@ -24,6 +24,7 @@ import {
   SparklesIcon,
   Loader2Icon,
   Undo2Icon,
+  GlobeIcon,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -32,6 +33,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 
 // 动态导入 Markdown 编辑器（仅在客户端渲染）
 const MDEditor = dynamic(() => import("@uiw/react-md-editor").then((mod) => mod.default), {
@@ -50,6 +52,8 @@ interface Note {
   folderId: string | null;
   folder: { id: string; name: string } | null;
   tags: { tag: { id: string; name: string } }[];
+  published: boolean;
+  publishedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -78,6 +82,7 @@ export default function NoteEditorPage() {
   const [folders, setFolders] = useState<Folder[]>([]);
   const [allTags, setAllTags] = useState<Tag[]>([]);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [published, setPublished] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [lastSaved, setLastSaved] = useState<Date | null>(null);
@@ -103,6 +108,7 @@ export default function NoteEditorPage() {
     setTitle(data.title);
     setContent(data.content);
     setFolderId(data.folderId);
+    setPublished(Boolean(data.published));
     setSelectedTags(data.tags.map((t: { tag: Tag }) => t.tag.name));
     setLoading(false);
   }, [noteId, router]);
@@ -174,6 +180,40 @@ export default function NoteEditorPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ tagNames: tags }),
     });
+  };
+
+  // 切换门户发布状态
+  const handleTogglePublished = async () => {
+    if (!note) return;
+    const next = !published;
+
+    try {
+      const res = await fetch(`/api/notes/${note.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ published: next }),
+      });
+
+      if (!res.ok) {
+        toast.error("更新发布状态失败");
+        return;
+      }
+
+      const data = await res.json();
+      setPublished(data.published);
+      setNote((prev) =>
+        prev
+          ? {
+              ...prev,
+              published: data.published,
+              publishedAt: data.publishedAt,
+            }
+          : prev
+      );
+      toast.success(next ? "已发布到 www.eafon.net" : "已从门户撤回");
+    } catch {
+      toast.error("更新发布状态失败，请检查网络");
+    }
   };
 
   // 删除笔记
@@ -300,6 +340,26 @@ export default function NoteEditorPage() {
             ))}
           </SelectContent>
         </Select>
+
+        {/* 发布到门户 */}
+        <button
+          type="button"
+          onClick={handleTogglePublished}
+          className={cn(
+            "flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs transition-colors",
+            published
+              ? "bg-primary/10 text-primary"
+              : "text-muted-foreground hover:bg-muted"
+          )}
+          title={
+            published
+              ? "已在 www.eafon.net 公开展示，点击撤回"
+              : "发布到 www.eafon.net 门户"
+          }
+        >
+          <GlobeIcon className="h-3.5 w-3.5" />
+          {published ? "已发布" : "发布"}
+        </button>
 
         {/* 保存状态 */}
         <span className="text-xs text-muted-foreground shrink-0">

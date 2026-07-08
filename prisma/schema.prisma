@@ -23,19 +23,22 @@ model Folder {
 }
 
 model Note {
-  id        String    @id @default(uuid())
-  title     String
-  content   String    @default("") @db.Text
-  folderId  String?
-  folder    Folder?   @relation(fields: [folderId], references: [id])
-  tags      NoteTag[]
-  images    Image[]
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
-  deletedAt DateTime?
+  id          String    @id @default(uuid())
+  title       String
+  content     String    @default("") @db.Text
+  folderId    String?
+  folder      Folder?   @relation(fields: [folderId], references: [id])
+  tags        NoteTag[]
+  images      Image[]
+  published   Boolean   @default(false)
+  publishedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
 
   @@index([folderId])
   @@index([deletedAt])
+  @@index([published])
   @@map("notes")
 }
 
@@ -88,11 +91,23 @@ model Bookmark {
   categoryId String?
   category   BookmarkCategory? @relation(fields: [categoryId], references: [id])
   icon       String?
+  published  Boolean           @default(true)
   createdAt  DateTime          @default(now())
   updatedAt  DateTime          @updatedAt
 
   @@index([categoryId])
   @@map("bookmarks")
+}
+
+// ==================== 门户站点配置 ====================
+
+model SiteConfig {
+  id        Int      @id @default(autoincrement())
+  key       String   @unique
+  value     String   @db.Text
+  updatedAt DateTime @updatedAt
+
+  @@map("site_config")
 }
 
 // ==================== AI 配置 ====================
@@ -106,4 +121,16 @@ model AiSetting {
   updatedAt DateTime @updatedAt
 
   @@map("ai_settings")
+}
+
+// ==================== 账号 ====================
+
+model User {
+  id           String   @id @default(uuid())
+  username     String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("users")
 }

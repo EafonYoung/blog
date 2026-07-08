@@ -42,15 +42,25 @@ export default function SettingsPage() {
   const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const [heroTitle, setHeroTitle] = useState("");
+  const [heroSubtitle, setHeroSubtitle] = useState("");
+  const [savingPortal, setSavingPortal] = useState(false);
+
   // 加载已有配置
   useEffect(() => {
-    fetch("/api/ai-settings")
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.configured) {
-          setProvider(data.provider);
-          setBaseUrl(data.baseUrl);
-          setModel(data.model);
+    Promise.all([
+      fetch("/api/ai-settings").then((res) => res.json()),
+      fetch("/api/site-config").then((res) => res.json()),
+    ])
+      .then(([aiData, siteData]) => {
+        if (aiData.configured) {
+          setProvider(aiData.provider);
+          setBaseUrl(aiData.baseUrl);
+          setModel(aiData.model);
+        }
+        if (siteData.config) {
+          setHeroTitle(siteData.config["hero.title"] ?? "");
+          setHeroSubtitle(siteData.config["hero.subtitle"] ?? "");
         }
         setLoading(false);
       })
@@ -114,6 +124,37 @@ export default function SettingsPage() {
     }
   };
 
+  // 保存门户配置
+  const handleSavePortal = async () => {
+    if (!heroTitle.trim() || !heroSubtitle.trim()) {
+      toast.error("请填写首页标题和副标题");
+      return;
+    }
+    setSavingPortal(true);
+    try {
+      const res = await fetch("/api/site-config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          config: {
+            "hero.title": heroTitle.trim(),
+            "hero.subtitle": heroSubtitle.trim(),
+          },
+        }),
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        toast.error(data.error || "保存失败");
+        return;
+      }
+      toast.success("门户配置已保存");
+    } catch {
+      toast.error("保存失败，请检查网络");
+    } finally {
+      setSavingPortal(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -125,8 +166,43 @@ export default function SettingsPage() {
   const providerLabel = PROVIDERS.find((p) => p.value === provider)?.label || provider;
 
   return (
-    <div className="max-w-2xl">
-      <h1 className="text-2xl font-bold mb-6">设置</h1>
+    <div className="max-w-2xl space-y-6">
+      <h1 className="text-2xl font-bold">设置</h1>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">门户站点（www.eafon.net）</CardTitle>
+          <CardDescription>
+            配置个人门户首页展示的 Hero 文案，保存后将在 www 站点生效
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div>
+            <Label className="text-xs text-muted-foreground mb-1 block">首页标题</Label>
+            <Input
+              value={heroTitle}
+              onChange={(e) => setHeroTitle(e.target.value)}
+              placeholder="Eafon"
+            />
+          </div>
+
+          <div>
+            <Label className="text-xs text-muted-foreground mb-1 block">首页副标题</Label>
+            <Input
+              value={heroSubtitle}
+              onChange={(e) => setHeroSubtitle(e.target.value)}
+              placeholder="技术笔记与开发实践"
+            />
+          </div>
+
+          <div className="pt-2">
+            <Button onClick={handleSavePortal} disabled={savingPortal}>
+              {savingPortal && <Loader2Icon className="h-4 w-4 mr-2 animate-spin" />}
+              保存门户配置
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>
